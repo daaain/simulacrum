@@ -1,4 +1,5 @@
 import type { ScopeConfig } from "../types.ts";
+import jsesc from "jsesc";
 import { deriveScope } from "../handlers/utils.ts";
 
 interface LoginViewProps {
@@ -27,6 +28,18 @@ export const loginView = ({
   loginHint = "",
   switchModeUrl,
 }: LoginViewProps): string => {
+  // the request's values go into the script through jsesc, so none of them can end it
+  let config = jsesc(
+    {
+      domain,
+      clientID,
+      redirectUri,
+      audience,
+      scope: deriveScope({ scopeConfig, clientID, audience }),
+    },
+    { json: true, isScriptContext: true },
+  );
+
   return /*html*/ `
     <html lang="en">
       <head>
@@ -133,11 +146,12 @@ export const loginView = ({
         </main>
         <script>
           document.addEventListener("DOMContentLoaded", function () {
+            var config = ${config};
             var webAuth = new window.auth0.default.WebAuth({
-              domain: "${domain}",
-              clientID: "${clientID}",
-              redirectUri: "${redirectUri}",
-              audience: "${audience}",
+              domain: config.domain,
+              clientID: config.clientID,
+              redirectUri: config.redirectUri,
+              audience: config.audience,
               responseType: "token id_token",
             });
             var form = document.querySelector("#the-form");
@@ -160,7 +174,7 @@ export const loginView = ({
                     username: username.value,
                     password: password.value,
                     realm: "Username-Password-Authentication",
-                    scope: "${deriveScope({ scopeConfig, clientID, audience })}",
+                    scope: config.scope,
                     nonce: params.get("nonce"),
                     state: params.get("state"),
                   },

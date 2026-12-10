@@ -1,4 +1,5 @@
 import jsesc from "jsesc";
+import { encode } from "html-entities";
 import type { QueryParams } from "../types.ts";
 
 export const webMessage = ({
@@ -7,9 +8,12 @@ export const webMessage = ({
   redirect_uri,
   nonce,
 }: Pick<QueryParams, "state" | "code" | "redirect_uri" | "nonce">): string => {
+  // everything from the request goes through jsesc, so none of it can end the script
   let data = jsesc(
     {
       redirect_uri,
+      code,
+      state,
     },
     { json: true, isScriptContext: true },
   );
@@ -21,7 +25,7 @@ export const webMessage = ({
         <title>Authorization Response</title>
       </head>
       <body>
-      <script ${nonce ? `nonce="${nonce}"` : ""} type="application/javascript">
+      <script ${nonce ? `nonce="${encode(nonce)}"` : ""} type="application/javascript">
         (function(window, document) {
           var data = ${data};
           var targetOrigin = data.redirect_uri;
@@ -30,8 +34,8 @@ export const webMessage = ({
           var authorizationResponse = {
             type: "authorization_response",
             response: {
-              "code":"${code}",
-              "state":"${state}"}
+              "code":data.code,
+              "state":data.state}
             };
             
             var mainWin = (window.opener) ? window.opener : window.parent;
